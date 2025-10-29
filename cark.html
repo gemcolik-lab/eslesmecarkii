@@ -1,0 +1,160 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Eşleşme Çarkı</title>
+<style>
+body {
+  margin:0;
+  background:transparent;
+  font-family:Poppins, sans-serif;
+  color:white;
+  text-align:center;
+}
+.container {
+  position: relative;
+  width:600px;
+  height:600px;
+  margin:auto;
+}
+canvas {
+  border-radius:50%;
+}
+.center {
+  position:absolute;
+  top:50%;
+  left:50%;
+  transform:translate(-50%,-50%);
+  background:rgba(0,0,0,0.4);
+  border-radius:50%;
+  width:160px;
+  height:160px;
+  display:flex;
+  align-items:center;
+  justify-content:center;
+  font-size:22px;
+  font-weight:bold;
+}
+.controls {margin-top:10px;}
+input {margin:4px;padding:5px;border:none;border-radius:6px;font-size:14px;}
+button {margin:5px;padding:10px 20px;border:none;background:linear-gradient(45deg,#ff7b00,#ff00c3);color:white;border-radius:8px;font-size:15px;cursor:pointer;}
+button:hover{opacity:0.8;}
+#winner{margin-top:10px;font-size:20px;color:yellow;font-weight:bold;}
+</style>
+</head>
+<body>
+<div class="container">
+  <canvas id="wheel" width="600" height="600"></canvas>
+  <div class="center" id="centerName">Ortadaki</div>
+</div>
+<div class="controls">
+  <div><input id="centerInput" placeholder="Ortadaki kişi"></div>
+  <div id="names">
+    <input placeholder="Kişi 1"><input placeholder="Kişi 2"><input placeholder="Kişi 3">
+    <input placeholder="Kişi 4"><input placeholder="Kişi 5"><input placeholder="Kişi 6">
+    <input placeholder="Kişi 7"><input placeholder="Kişi 8">
+  </div>
+  <button id="spin">🎡 Çarkı Çevir</button>
+  <button id="reset">🧹 İsimleri Sıfırla</button>
+</div>
+<div id="winner"></div>
+
+<audio id="tickSound" src="https://cdn.pixabay.com/audio/2021/09/20/audio_911a2821be.mp3"></audio>
+<audio id="dingSound" src="https://cdn.pixabay.com/audio/2022/03/10/audio_3bcbfda6cc.mp3"></audio>
+
+<script>
+const canvas=document.getElementById("wheel");
+const ctx=canvas.getContext("2d");
+const tick=document.getElementById("tickSound");
+const ding=document.getElementById("dingSound");
+let names=["—","—","—","—","—","—","—","—"];
+let colors=[];
+let arc=(2*Math.PI)/names.length;
+let startAngle=0;
+let spinning=false;
+
+function randomColors(){colors=names.map(()=>`hsl(${Math.random()*360},90%,55%)`);}
+function drawWheel(){
+  ctx.clearRect(0,0,600,600);
+  for(let i=0;i<names.length;i++){
+    const angle=startAngle+i*arc;
+    ctx.beginPath();
+    ctx.fillStyle=colors[i];
+    ctx.moveTo(300,300);
+    ctx.arc(300,300,280,angle,angle+arc);
+    ctx.lineTo(300,300);
+    ctx.fill();
+    ctx.save();
+    ctx.translate(300,300);
+    ctx.rotate(angle+arc/2);
+    ctx.fillStyle="white";
+    ctx.font="bold 20px Poppins";
+    ctx.fillText(names[i],140,10);
+    ctx.restore();
+  }
+  ctx.beginPath();
+  ctx.moveTo(300,10);
+  ctx.lineTo(290,40);
+  ctx.lineTo(310,40);
+  ctx.closePath();
+  ctx.fillStyle="white";
+  ctx.fill();
+}
+
+function easeOut(t){return 1-Math.pow(1-t,3);}
+function spinWheel(){
+  if(spinning) return;
+  spinning=true;
+  const spins=Math.floor(Math.random()*5)+5;
+  const finalAngle=Math.random()*2*Math.PI;
+  const totalRotation=spins*2*Math.PI+finalAngle;
+  const duration=5000;
+  const start=performance.now();
+  let lastTick=0;
+  function animate(now){
+    const elapsed=now-start;
+    if(elapsed<duration){
+      const progress=elapsed/duration;
+      startAngle=easeOut(progress)*totalRotation;
+      drawWheel();
+      if(now-lastTick>100){tick.currentTime=0;tick.play();lastTick=now;}
+      requestAnimationFrame(animate);
+    }else{
+      spinning=false;
+      ding.play();
+      const index=Math.floor(((2*Math.PI-(startAngle%(2*Math.PI)))/arc))%names.length;
+      const winner=names[index];
+      const centerName=document.getElementById("centerInput").value||"Ortadaki";
+      document.getElementById("winner").innerText=`🎯 Eşleşme: ${centerName} & ${winner}`;
+    }
+  }
+  requestAnimationFrame(animate);
+}
+
+document.getElementById("spin").addEventListener("click",()=>{
+  const inputs=[...document.querySelectorAll("#names input")];
+  names=inputs.map(i=>i.value||"—");
+  randomColors();
+  drawWheel();
+  spinWheel();
+});
+
+document.getElementById("centerInput").addEventListener("input",e=>{
+  document.getElementById("centerName").innerText=e.target.value||"Ortadaki";
+});
+
+document.getElementById("reset").addEventListener("click",()=>{
+  document.getElementById("centerInput").value="";
+  document.getElementById("centerName").innerText="Ortadaki";
+  document.querySelectorAll("#names input").forEach(i=>i.value="");
+  names=["—","—","—","—","—","—","—","—"];
+  randomColors();
+  drawWheel();
+});
+
+randomColors();
+drawWheel();
+</script>
+</body>
+</html>
